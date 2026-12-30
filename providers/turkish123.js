@@ -1,7 +1,9 @@
+var TMDB_API_KEY = "27360e8e8ecc534330cfeb7cf54c73dc";
+
 function unpackDeanEdwards(p, a, c, k) {
   while (c--) {
     if (k[c]) {
-      const regex = new RegExp("\\b" + c.toString(a) + "\\b", "g");
+      var regex = new RegExp("\\b" + c.toString(a) + "\\b", "g");
       p = p.replace(regex, k[c]);
     }
   }
@@ -9,8 +11,8 @@ function unpackDeanEdwards(p, a, c, k) {
 }
 
 function extractPackedScript(html) {
-  const match = html.match(
-    /eval\(function\(p,a,c,k,e,d\)\{[\s\S]*?\}\('([\s\S]*?)',\s*(\d+),\s*(\d+),\s*'([\s\S]*?)'\.split\('\|'\)\)\)/
+  var match = html.match(
+    /eval\(function\(p,a,c,k,e,d\)\{[\s\S]*?\}\('([\s\S]*?)',\s*(\d+),\s*(\d+),\s*'([\s\S]*?)'\.split\('\Vert{}'\)\)\)/
   );
   if (!match) return null;
 
@@ -22,68 +24,50 @@ function extractPackedScript(html) {
   );
 }
 
-function getStreams(tmdbId, mediaType, seasonNum, episodeNum) {
-  const episodePageUrl = "https://turkish123.pro/mehmed-fetihler-sultani-episode-96/";
-  const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+// Converts "Mehmed: Fetihler Sultanı" -> "mehmed-fetihler-sultani"
+function slugify(text) {
+  return String(text || "")
+    .replace(/ı/g, "i").replace(/İ/g, "i")
+    .replace(/ğ/g, "g").replace(/Ğ/g, "g")
+    .replace(/ü/g, "u").replace(/Ü/g, "u")
+    .replace(/ş/g, "s").replace(/Ş/g, "s")
+    .replace(/ö/g, "o").replace(/Ö/g, "o")
+    .replace(/ç/g, "c").replace(/Ç/g, "c")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
+function fetchShowInfo(tmdbId, seasonNum, episodeNum) {
+  var tmdbUrl = "https://api.themoviedb.org/3/tv/" + tmdbId + "?api_key=" + TMDB_API_KEY;
+  return fetch(tmdbUrl)
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (!data || !data.name) return null;
+
+      // Calculate absolute episode number across seasons
+      var absEp = parseInt(episodeNum, 10) || 1;
+      var targetSeason = parseInt(seasonNum, 10) || 1;
+      if (targetSeason > 1 && Array.isArray(data.seasons)) {
+        for (var i = 0; i < data.seasons.length; i++) {
+          var s = data.seasons[i];
+          if (s.season_number >= 1 && s.season_number < targetSeason) {
+            absEp += s.episode_count || 0;
+          }
+        }
+      }
+
+      return {
+        title: data.original_name || data.name,
+        englishTitle: data.name,
+        absEpisode: absEp
+      };
+    })
+    .catch(function () { return null; });
+}
+
+function resolveStreamFromEpisodePage(episodePageUrl, label, userAgent) {
   return fetch(episodePageUrl, {
     headers: {
       "User-Agent": userAgent,
       "Referer": "https://turkish123.pro/"
-    }
-  })
-    .then(function (pageRes) {
-      if (!pageRes.ok) return null;
-      return pageRes.text();
-    })
-    .then(function (pageHtml) {
-      if (!pageHtml) return null;
-
-      // Match either /f/ or /d/ engifuosi links and normalize to /f/
-      const linkMatch = pageHtml.match(/https?:\/\/engifuosi\.com\/[fd]\/([a-zA-Z0-9]+)\.html/i);
-      if (!linkMatch || !linkMatch[1]) return null;
-
-      const embedUrl = "https://engifuosi.com/f/" + linkMatch[1] + ".html";
-
-      return fetch(embedUrl, {
-        headers: {
-          "User-Agent": userAgent,
-          "Referer": "https://turkish123.pro/"
-        }
-      });
-    })
-    .then(function (embedRes) {
-      if (!embedRes || !embedRes.ok) return null;
-      return embedRes.text();
-    })
-    .then(function (embedHtml) {
-      if (!embedHtml) return [];
-
-      const unpacked = extractPackedScript(embedHtml);
-      const searchSpace = unpacked || embedHtml;
-
-      const m3u8Match = searchSpace.match(/https?:\/\/[^\s"'<>]+\.m3u8[^\s"'<>]*/i);
-      if (!m3u8Match) return [];
-
-      return [
-        {
-          name: "Turkish123",
-          title: "Episode 96 (HLS)",
-          url: m3u8Match[0],
-          quality: "Auto",
-          headers: {
-            "Referer": "https://engifuosi.com/",
-            "Origin": "https://engifuosi.com",
-            "User-Agent": userAgent
-          }
-        }
-      ];
-    })
-    .catch(function () {
-      return [];
-    });
-}
-
-if (typeof module !== "undefined") {
-  module.exports = { getStreams };
-}
