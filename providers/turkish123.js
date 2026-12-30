@@ -116,7 +116,7 @@ function resolveStreamFromEpisodePage(episodePageUrl, label, userAgent) {
       return [
         {
           name: "Turkish123",
-          title: label + " (HLS)",
+          title: "[Turkish123] " + label + " (HLS)",
           url: streamUrl,
           quality: "Auto",
           headers: {
