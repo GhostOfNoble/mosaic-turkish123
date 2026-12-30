@@ -1,6 +1,6 @@
 {
   "name": "Turkish123 Provider",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Custom Nuvio scraper for Turkish123",
   "author": "Nabil",
   "scrapers": [
@@ -8,7 +8,7 @@
       "id": "turkish123",
       "name": "Turkish123",
       "description": "Scrapes HLS streams from Turkish123 / engifuosi",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "author": "Nabil",
       "supportedTypes": ["tv"],
       "filename": "providers/turkish123.js",
